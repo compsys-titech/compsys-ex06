@@ -27,7 +27,7 @@
 <a id="purpose"></a>
 ## 1．目的と第5～7回の位置付け
 
-第5回で作ったALUは組み合わせ回路です．第6回では，値を次の呼出しまで保持するRegister・RegisterFile・InstMemory・DataMemoryを，Cの構造体と関数で表します．関数呼出し前の状態，読出し出力，呼出し後の状態を分けて記録します．電圧，クロック内の伝播遅延，キャッシュ，実機の待ち時間はモデル化しません．
+第5回で作ったALUは組み合わせ回路です．第6回では，値を次の呼出しまで保持するRegister・RegisterFile・InstMemory・DataMemoryを，Cの構造体と関数で表します．関数呼出し前の状態，読み出し出力，呼出し後の状態を分けて記録します．電圧，クロック内の伝播遅延，キャッシュ，実機の待ち時間はモデル化しません．
 
 第7回でPC・デコード・制御と接続します．今回は命令語を読み出すところまでで，命令実行ループや`lw`／`sw`は作りません．メモリ配置と呼出し時のタイミングは本演習の契約です．ISAが物理レジスタファイルのread-before-writeや命令・データの別配列を要求するという意味ではありません．このリポジトリだけでビルドできます．
 
@@ -68,7 +68,7 @@ GNU/Linuxでは既存の`cc`を使います．`make CC=gcc check`，Clang導入�
 fdd7a649946bd0aaa50585b9902b91f58c9f7caa6de29901e46013b9f9f4187b8bc16dfb6beecadd12141f6417a044a54c63956bf34cdac97bcd5f724d100997
 ```
 
-取得ファイルの値を照合してから，教材外のユーザー領域へ展開します．
+取得ファイルの値を照合してから，ホームフォルダーの tools 内に winlibs-ex06 フォルダーを作り，そこへ展開します．
 
 ```powershell
 Get-FileHash -Algorithm SHA512 -LiteralPath "$HOME\Downloads\winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip"
@@ -128,7 +128,7 @@ make all
 | `examples/support_demo.c`，`examples/observe_*.c` | 配布部品例と実装観察用ドライバー |
 | `tests/test_parts.c`，`test_registers.c`，`test_memory.c`，`test_errors.c` | 公式数値検査と例外検査 |
 | `tests/test_support.*`，`test_main.c` | 比較・表示・検査入口 |
-| `tests/*_task.original.c`，`tests/protected.fnv` | 編集境界の原本と配布ファイル照合 |
+| `tests/*_task.original.c`，`tests/protected.fnv` | 課題の編集範囲と配布ファイルを照合するためのファイル |
 | `Makefile`，`tools/run.sh`，`tools/run.ps1` | OS別入口 |
 | `tools/guard.c`，`tools/probe.c` | 実行監視・SOURCE検査・C17確認 |
 | `build/run-*` | 毎回生成する実行ファイルとログ．Git管理対象外 |
@@ -138,9 +138,9 @@ make all
 <a id="parts"></a>
 ## 6．配布部品・課題A・課題B
 
-配布済み：Word変換，Register初期値のsetter/getter，命令語初期化，アドレス検査，不正なDataMemory制御の検査．これらは課題の読出し・状態更新を代行しません．
+配布済み：Word変換，Register初期値のsetter/getter，命令語初期化，アドレス検査，不正なDataMemory制御の検査．これらは課題の読み出し・状態更新を代行しません．
 
-課題A：`register_run`，`decoder5`，`mux32`，`register_file_run`．RegisterFileは**Decoder5・32個のRegister・2個のMUX32の接続**で作ります．各Registerの更新前出力をWord配列として保存し，両読出しポートへ渡す構成を図とコードで示します．直接添字だけでRF全体を代用すると，数値が合っても構成条件を満たしません．
+課題A：`register_run`，`decoder5`，`mux32`，`register_file_run`．RegisterFileは**Decoder5・32個のRegister・2個のMUX32の接続**で作ります．各Registerの更新前出力をWord配列として保存し，両読み出しポートへ渡す構成を図とコードで示します．直接添字だけでRF全体を代用すると，数値が合っても構成条件を満たしません．
 
 課題B：`inst_memory_run`と`data_memory_run`．課題Aに依存せず検証できます．有効アクセス時は配布アドレス検査を使い，DataMemoryは制御検査を先に使います．状態は渡された構造体に保存し，別インスタンスと共有するstatic/global状態へ隠しません．
 
@@ -170,10 +170,10 @@ typedef struct { uint32_t mem[COMPSYS_MEMORY_WORDS]; } DataMemory;
 | `register_run` | 旧値を出力し，wctlがtrueならwdataへ更新 |
 | `decoder5` | 5本からone-hotのWordを作る |
 | `mux32` | 32個の32ビットWordから1個を選ぶ |
-| `register_file_run` | 2読出し・1書込み．両読出しとも更新前 |
+| `register_file_run` | 2読み出し・1書き込み．両読み出しとも更新前 |
 | `inst_memory_set_inst` | バイトアドレスを検査し，指定1語を初期化 |
-| `inst_memory_run` | 指定語を出力し，命令メモリを変更しない |
-| `data_memory_run` | `(mem_write, mem_read)`に従い読出し・更新 |
+| `inst_memory_run` | 指定アドレスにある語を出力し，命令メモリを変更しない |
+| `data_memory_run` | `(mem_write, mem_read)`に従い読み出し・更新 |
 | `checked_memory_index` | 下限，整列，上限を検査し語添字を返す |
 | `checked_data_memory_control` | 両制御trueをCONTROLとして異常終了 |
 
@@ -189,7 +189,7 @@ RegisterFileも同じです．`read1`や`read2`が`write1`と一致しても，*
 <a id="zero"></a>
 ## 9．x0
 
-RegisterFileのx0は常に0を読み，x0への書込みを無視します．両読出しポートで守ります．これはRFの条件です．一般Register自体に「値0を保存できない」「必ず0」といった規則を加えません．
+RegisterFileのx0は常に0を読み，x0への書き込みを無視します．両読み出しポートで守ります．これはRFの条件です．一般Register自体に「値0を保存できない」「必ず0」といった規則を加えません．
 
 <a id="select"></a>
 ## 10．5ビット番号の配列順
@@ -218,7 +218,7 @@ RegisterFileのx0は常に0を読み，x0への書込みを無視します．両
 | mem_write | mem_read | 出力rdata | 状態・検査 |
 |---:|---:|---|---|
 | 0 | 0 | 必ず0 | 無操作．addrを使わず検査もしない．全状態保持 |
-| 0 | 1 | 指定語 | アドレス検査後に読出し．全状態保持 |
+| 0 | 1 | 指定アドレスにある語 | アドレス検査後に読み出し．全状態保持 |
 | 1 | 0 | 必ず0 | アドレス検査後，指定1語のみwdataへ更新 |
 | 1 | 1 | 通常復帰しない | CONTROL／CTRL_BOTH，終了値11．メモリへアクセスしない |
 
@@ -264,16 +264,16 @@ RegisterFileのx0は常に0を読み，x0への書込みを無視します．両
 
 例題1（p.14）：Registerを0から始め，`(wctl,wdata)=(1,100),(0,999),(1,200),(0,0)`とします．期待出力は`0,100,100,200`，呼出し後状態は`100,100,200,200`です．`make example-register`で実出力を比較します．
 
-例題2（p.24）：RegisterFileを0で初期化し，`read1=read2=write1=1`で同じ制御列を与えます．両ポートの期待出力は同じ列です．`make example-register-file`を実行します．別番号への2読出し・x0・書込み無効も独自に追加します．
+例題2（p.24）：RegisterFileを0で初期化し，`read1=read2=write1=1`で同じ制御列を与えます．両ポートの期待出力は同じ列です．`make example-register-file`を実行します．別番号への2読み出し・x0・書き込み無効も独自に追加します．
 
-例題3（p.30，33）：InstMemoryの先頭から`0x007302b3`を読みます．DataMemoryの`base+4`へ100，`base+8`へ200を書き，逆順に200，100を読みます．書込み時の出力は0です．`make example-memory`で記録します．この段落の値は仕様からの期待値です．自分の実行ログを実測として示してください．
+例題3（p.30，33）：InstMemoryの先頭から`0x007302b3`を読みます．DataMemoryの`base+4`へ100，`base+8`へ200を書き，逆順に200，100を読みます．書き込み時の出力は0です．`make example-memory`で記録します．この段落の値は仕様からの期待値です．自分の実行ログを実測として示してください．
 
 <a id="student"></a>
 ## 16．公式テストと学生独自テスト
 
 公式検査は各出力の全32ビットと状態を比較します．Registerの独立インスタンス，Decoder全32番号と再利用，MUX全32入力，RFの両ポート・同一番号の読書き・選択外の状態，メモリの先頭／末尾／単一bit／保持を含みます．IMは固定seed `0x20260601`，漸化式`x = x * 1664525 + 1013904223`（uint32_t）の1024語も確認します．OSのrand列に依存しません．
 
-異常系は別プロセスで終了値10／11と診断ID・component・アドレスを照合します．C17の`atexit`で終了時点の全メモリ不変も比較します．これは一時的な読出しが一切なかったことの証明ではありません．検査前にメモリへ触れない構成はソースで確認します．
+異常系は別プロセスで終了値10／11と診断ID・component・アドレスを照合します．C17の`atexit`で終了時点の全メモリ不変も比較します．これは一時的な読み出しが一切なかったことの証明ではありません．検査前にメモリへ触れない構成はソースで確認します．
 
 `tests/student_cases.c`の`student_a`と`student_b`を編集し，識別名，初期状態，呼出し順，入力，制御，期待値，実値，呼出し後状態，合否，選定理由を追加します．`test_case`／`test_state`は比較・表示用です．実装本体からテスト側関数を呼びません．配布された2例だけでレポート完成にはなりません．公式テストを書き換えず追加できます．
 
