@@ -27,75 +27,47 @@
 <a id="purpose"></a>
 ## 1．目的と第5～7回の位置付け
 
-第5回で作ったALUは組み合わせ回路です．第6回では，値を次の呼出しまで保持するRegister・RegisterFile・InstMemory・DataMemoryを，Cの構造体と関数で表します．関数呼出し前の状態，読み出し出力，呼出し後の状態を分けて記録します．電圧，クロック内の伝播遅延，キャッシュ，実機の待ち時間はモデル化しません．
+第5回で扱った算術論理演算器（ALU）は組み合わせ回路です．第6回では，値を次の呼出しまで保持するレジスタ（Register）・レジスタファイル（RegisterFile，RF）・命令メモリ（InstMemory，IM）・データメモリ（DataMemory，DM）を，Cの構造体と関数で表します．関数呼出し前の状態，読み出し出力，呼出し後の状態を分けて記録します．電圧，クロック内の伝播遅延，キャッシュ，実機の待ち時間はモデル化しません．
 
-第7回でPC・デコード・制御と接続します．今回は命令語を読み出すところまでで，命令実行ループや`lw`／`sw`は作りません．メモリ配置と呼出し時のタイミングは本演習の契約です．ISAが物理レジスタファイルのread-before-writeや命令・データの別配列を要求するという意味ではありません．このリポジトリだけでビルドできます．
+第7回でプログラムカウンタ（PC）・デコード・制御と接続します．今回は命令語を読み出すところまでで，命令実行ループや`lw`／`sw`は作りません．メモリ配置と呼出し時のタイミングはこの演習での取り決めです．更新前の値を読む動作（read-before-write）や命令とデータを別の配列に置く方法は，命令セットの仕様だけからは決まりません．このリポジトリだけでビルドできます．
 
 <a id="tools"></a>
 ## 2．必要ツール
 
-Git，GNU Make 3.81以降，C17対応の**ホスト用Cコンパイラ**，OS標準シェルが必要です．macOSはApple Clang，GNU/LinuxはGCCまたはClang，Windows x64はPowerShell 5.1以降とMinGW-w64系GCCを想定しています．
+Git，GNU Make 3.81以降，このPCで動くプログラムを作れるC17コンパイラとOS標準のシェルを使います．32ビットの信号を扱うプログラムは64ビットのPCでも動きます．以前の課題ファイル，RISC-V用GCC，QEMU，GDB，Java，RARSは使いません．
 
-RISC-Vクロスコンパイラ，RARS，Java，QEMU，GDB，Python，Node.js，Docker，CMake，外部テストライブラリは不要です．32ビット語を扱うことと，ホスト実行ファイルを32ビット化することは別です．
+新しい端末で `git --version` を確認し，次のうち自分のOSの手順に進みます．
 
-macOSで既存ツールを確認します．
+- **macOS**　`make --version`，`xcode-select -p`，`clang --version` で確認します．通常はSDKを選ぶ `/usr/bin/clang` を使います．
+- **GNU/Linux**　`make --version`，`cc --version` で確認します．このPC向けのGCCやClangが使えます．
+- **Windows 11 x64**　Windows PowerShell 5.1で作業します．Windows用のMinGW-w64 GCCとGNU Makeの場所を確認します．既に使える場合は[教材の取得](#checkout)へ進みます．第1・2回のGNU Makeも使えます．
 
-```sh
-git --version
-make --version
-xcode-select -p
-clang --version
-make check
+### WindowsでGCCとMakeを用意する場合
+
+第5～7回で同じツールを使えます．[WinLibsの配布ページ](https://github.com/brechtsanders/winlibs_mingw/releases/tag/16.2.0posix-23.1.3-14.0.0-ucrt-r3)から[Win64・UCRT・POSIXのZIP](https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3/winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip)を取得します．保存先を確認し，[配布元のSHA-512](https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3/winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip.sha512)と次の表示が一致することを確認します（英字の大小は問いません）．
+
+```powershell
+(Get-FileHash -Algorithm SHA512 -LiteralPath "$HOME\Downloads\winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip").Hash
 ```
-
-通常はPATH上の`clang`または`/usr/bin/clang`を使います．AppleのドライバーがSDKを選択します．不足する場合は教員・TAに相談してください．`make check`は版表示だけでなくC17プログラムをコンパイル・リンクし，そのPCで実行します．
-
-GNU/Linuxでは既存の`cc`を使います．`make CC=gcc check`，Clang導入済みなら`make CC=clang check`で明示できます．
-
-### Windows x64の固定候補（TA確認待ち）
-
-第5回の固定候補を継承します．既存の第1回用Makeは再利用できますが，RISC-V GCCはこのC教材を動かすコンパイラにはなりません．WSL，Git Bash，MSYS2シェルは必須ではありません．
-
-- [WinLibs公式](https://winlibs.com/)のWin64／UCRT／POSIX版
-- tag: `16.2.0posix-23.1.3-14.0.0-ucrt-r3`
-- [公式リリース](https://github.com/brechtsanders/winlibs_mingw/releases/tag/16.2.0posix-23.1.3-14.0.0-ucrt-r3)
-- [ZIP](https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3/winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip)
-- [配布元SHA-512](https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3/winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip.sha512)
-
-配布元SHA-512の固定値：
 
 ```text
 fdd7a649946bd0aaa50585b9902b91f58c9f7caa6de29901e46013b9f9f4187b8bc16dfb6beecadd12141f6417a044a54c63956bf34cdac97bcd5f724d100997
 ```
 
-取得ファイルの値を照合してから，ホームフォルダーの tools 内に winlibs-ex06 フォルダーを作り，そこへ展開します．
-
-```powershell
-Get-FileHash -Algorithm SHA512 -LiteralPath "$HOME\Downloads\winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip"
-$compiler = Join-Path $HOME 'tools\winlibs-ex06\mingw64\bin\gcc.exe'
-$makeExe = Join-Path $HOME 'tools\winlibs-ex06\mingw64\bin\mingw32-make.exe'
-Test-Path -LiteralPath $compiler
-Test-Path -LiteralPath $makeExe
-& $compiler --version
-& $makeExe --version
-$env:CC = $compiler
-& $makeExe check
-& $makeExe examples
-& $makeExe all
-```
-
-実際の展開先に合わせて変更し，両方の`Test-Path`が`True`であることを確認します．既存の`make.exe`も実在するフルパスで指定できます．以下の`make`は`& $makeExe`へ読み替えます．恒久PATH変更は不要です．runnerはDLL探索のため，当該PowerShellプロセス内だけでコンパイラのディレクトリをPATHに加えます．
+一致したらZIP全体を，例えば `$HOME\compsys-tools\winlibs` に展開します．その直下の `mingw64\bin` に `gcc.exe`，`mingw32-make.exe` とDLLがあることを確認してください．別の場所に展開済みなら，そのまま利用できます．
 
 <a id="environment"></a>
 ## 3．確認済み環境
+
+以下のmacOS・Debianの結果は，[以前の検証対象](https://github.com/compsys-titech/compsys-ex06/commit/9c5adb276f6b468199cc807a9c4c7fe9d534f895)で確認したものです．現在の配布版の確認範囲は[基本情報とログ](#logs)の末尾に示します．
 
 | 環境 | 状態 |
 |---|---|
 | macOS 27.2.1（26B131），Apple M4／arm64，Mac16,12 | ネイティブC17を検証 |
 | Apple Clang 17.0.0（clang-1700.6.3.2），target arm64-apple-darwin27.2.0，GNU Make 3.81 | `-O0`／`-O2`で検証 |
 | Debian GNU/Linux 13.6／x86_64，Intel Xeon Platinum 8573C | GCC 14.2.0，GNU Make 4.4.1で独立検証．Clangは未導入・未確認 |
-| Windows x64 | TA確認待ち・未確認 |
-| 西8実習室GNU/Linux | TA確認待ち・未確認 |
+| Windows x64 | 実機確認の予定 |
+| 西8実習室GNU/Linux | 実機確認の予定 |
 
 macOSとDebianの各環境で正解・別解の通常回帰84/84，CRLF別解の`-O2 make test`連続30/30（各2,535比較），機能誤実装41件の検出を確認しました．最終RESULTの出力回収，timeout・SIGTERM・Ctrl-C後の子孫回収も確認しました．指定部品の構成は別途ソースで確認します．
 
@@ -104,16 +76,55 @@ DebianではGCCのASan＋UBSanを確認しました．macOSでは異常系・実
 <a id="checkout"></a>
 ## 4．取得・更新
 
+初めて取得する場合は，教材を置きたい場所で以下を**1行ずつ**実行し，失敗したらそこで止めます．
+
 ```sh
 git clone https://github.com/compsys-titech/compsys-ex06.git
 cd compsys-ex06
-make
-make check
-make examples
-make all
 ```
 
-無引数`make`はhelpです．更新前は`git status --short`と`git diff`で自分の変更を確認し，編集ファイルを教材外へバックアップします．変更がなければ`git pull --ff-only`で更新できます．変更がある場合や更新が拒否された場合は，コードを保持したままTAに相談してください．
+既に取得した場合は，`Makefile` がある第6回の教材フォルダーへ移動します．更新する前に `git status --short` と `git diff` で確認し，自分の編集は教材の外にも保存します．変更がない場合だけ `git pull --ff-only` で更新します．変更がある場合や更新できない場合は元を残して別の場所に新規取得し，自分の変更箇所を比べて移してください．
+
+### Windowsで使うツールの指定
+
+Windowsでは，端末を開くたびに次の指定をします．実際の場所に合わせ，別のGNU Makeを使う場合も `$makeExe` にそのフルパスを指定します．
+
+```powershell
+$bin = Join-Path $HOME 'compsys-tools\winlibs\mingw64\bin'
+$env:CC = Join-Path $bin 'gcc.exe'
+$makeExe = Join-Path $bin 'mingw32-make.exe'
+Test-Path -LiteralPath $env:CC -PathType Leaf
+Test-Path -LiteralPath $makeExe -PathType Leaf
+```
+
+両方とも `True` なら次に進みます．コンパイラのフォルダーは教材が実行時にDLLを探す際にも使います．恒久的なPATH変更や管理者権限は不要です．
+
+```powershell
+& $env:CC --version
+& $makeExe --version
+```
+
+### 最初の実行と結果の読み方
+
+教材フォルダーで上から1行ずつ実行します．以後，Windowsでは `make` を `& $makeExe` に読み替えます．終了値はコマンドの直後に，macOS・GNU/Linuxでは `echo $?`，Windowsでは `$LASTEXITCODE` で確認します．
+
+| macOS・GNU/Linux | Windows PowerShell | 確認すること |
+|---|---|---|
+| `make` | `& $makeExe` | コマンド一覧が出る |
+| `make check` | `& $makeExe check` | C17でコンパイル，リンク，実行ができ，`RESULT check PASS` が出る |
+| `make examples` | `& $makeExe examples` | 配布済みの部品が動く |
+| `make all` | `& $makeExe all` | 配布部品の検査とビルドに成功する |
+
+ここまでは配布直後も終了値0です．`[UNFINISHED] starter region` は未編集の箇所を示します．課題の合否は実装後のテストで確認します．`DEPENDENCY` で省略された検査や実行0件の項目には結果を記入せず，必要な部品を確認して再実行してください．
+
+<a id="logs"></a>
+### 基本情報とログ
+
+- `make check` の先頭にある `LOGDIR=` の右側が，その実行のログフォルダーです．中の `config.txt` の `CC=` が使用したコンパイラの場所，`compiler.txt` がバージョン，`target.txt` が対象のCPU・OSなどです．
+- 同じ教材フォルダーで `git rev-parse HEAD` を実行すると教材のコミットIDが分かります．OSのバージョンとCPUはWindowsの「設定 → システム → バージョン情報」，macOSの「このMacについて」，GNU/Linuxの `cat /etc/os-release` と `uname -m` などで確認します．
+- テストごとに表示された `LOGDIR` を開きます．番号と処理名が同じ `.stdout`（標準出力），`.stderr`（診断），`.meta`（実行条件・終了値）を組にして読みます．最初の診断，実行コマンド，終了値と必要なログを教材外へ保存してから，全実行の終了後に `make clean` で片付けます．
+
+macOS 27.3（arm64），Apple Clang 21，GNU Make 3.81で配布時の各コマンドを確認しました．Windows x64と西8計算機実習室のUbuntuでは実機確認を予定しています．
 
 <a id="files"></a>
 ## 5．ファイル構成と編集範囲
@@ -140,6 +151,8 @@ make all
 
 配布済み：Word変換，Register初期値のsetter/getter，命令語初期化，アドレス検査，不正なDataMemory制御の検査．これらは課題の読み出し・状態更新を代行しません．
 
+Decoder5は5ビットの番号に対応する1本だけを選ぶ回路，MUX32は32入力から1つを選ぶ回路です．
+
 課題A：`register_run`，`decoder5`，`mux32`，`register_file_run`．RegisterFileは**Decoder5・32個のRegister・2個のMUX32の接続**で作ります．各Registerの更新前出力をWord配列として保存し，両読み出しポートへ渡す構成を図とコードで示します．直接添字だけでRF全体を代用すると，数値が合っても構成条件を満たしません．
 
 課題B：`inst_memory_run`と`data_memory_run`．課題Aに依存せず検証できます．有効アクセス時は配布アドレス検査を使い，DataMemoryは制御検査を先に使います．状態は渡された構造体に保存し，別インスタンスと共有するstatic/global状態へ隠しません．
@@ -159,16 +172,16 @@ typedef struct { uint32_t mem[COMPSYS_MEMORY_WORDS]; } InstMemory;
 typedef struct { uint32_t mem[COMPSYS_MEMORY_WORDS]; } DataMemory;
 ```
 
-`Signal`と`Word`は第5回と互換です．`bit[0]`がLSBです．`Word`は32本の論理配線であり，`sizeof(Word)==4`ではありません．メモリの1024個の`uint32_t`は1024語＝4096バイトをモデル化します．
+`Signal`と`Word`は第5回と互換です．`bit[0]`が最下位ビット（LSB）です．`Word`は32本の論理配線であり，`sizeof(Word)==4`ではありません．メモリの1024個の`uint32_t`は1024語＝4096バイトをモデル化します．
 
-公開関数の正確な署名は[compsys.h](include/compsys.h)を参照します．
+関数名，引数の型と順序，戻り値の型は[compsys.h](include/compsys.h)を参照します．
 
-| 関数 | 契約 |
+| 関数 | 動作 |
 |---|---|
 | `word_set_value`／`word_get_value` | `uint32_t`と32本のSignalを変換 |
 | `register_set_value`／`register_get_value` | 初期化・観察用．一般Registerは0以外も保存 |
 | `register_run` | 旧値を出力し，wctlがtrueならwdataへ更新 |
-| `decoder5` | 5本からone-hotのWordを作る |
+| `decoder5` | 5ビットで指定した番号の出力だけを1にする |
 | `mux32` | 32個の32ビットWordから1個を選ぶ |
 | `register_file_run` | 2読み出し・1書き込み．両読み出しとも更新前 |
 | `inst_memory_set_inst` | バイトアドレスを検査し，指定1語を初期化 |
@@ -230,7 +243,7 @@ RegisterFileのx0は常に0を読み，x0への書き込みを無視します．
 | コマンド | 内容 |
 |---|---|
 | `make`，`make help` | help．コンパイラ不要 |
-| `make check` | C17のコンパイル・リンク・ネイティブ実行 |
+| `make check` | C17のコンパイル・リンクとそのPC上での実行 |
 | `make examples` | 完成済み配布補助だけを実行 |
 | `make all` | 全プログラムをビルドし，配布補助を実行 |
 | `make test-a` | Register／Decoder5／MUX32，成功後にRegisterFile |
@@ -253,7 +266,7 @@ RegisterFileのx0は常に0を読み，x0への書き込みを無視します．
 | test-a，test-b，test，test-student | 9（集約不合格） | 2 |
 | example-register，example-register-file，example-memory | 3（UNFINISHED） | 2 |
 
-課題はコンパイルできる未完成stubで，呼ばれるとUNFINISHEDを表示して終了します．`all`成功は課題完成を意味しません．未完成表示を削除しただけでも機能検査には合格しません．依存部品の失敗で省略したグループは`DEPENDENCY ... cases=0`となり，合格件数へ数えません．
+課題はコンパイルできる未完成の関数で，呼ばれるとUNFINISHEDを表示して終了します．`all`成功は課題完成を意味しません．未完成表示を削除しただけでも機能検査には合格しません．依存部品の失敗で省略したグループは`DEPENDENCY ... cases=0`となり，合格件数へ数えません．
 
 完成時は各テスト・観察ターゲットが0です．Makeの2と，子プログラムやrunnerの非0値を区別してください．直接`sh tools/run.sh test-a`（Windowsは`powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/run.ps1 test-a`）でrunner値を確認できます．
 
@@ -264,14 +277,14 @@ RegisterFileのx0は常に0を読み，x0への書き込みを無視します．
 
 例題1（p.14）：Registerを0から始め，`(wctl,wdata)=(1,100),(0,999),(1,200),(0,0)`とします．期待出力は`0,100,100,200`，呼出し後状態は`100,100,200,200`です．`make example-register`で実出力を比較します．
 
-例題2（p.24）：RegisterFileを0で初期化し，`read1=read2=write1=1`で同じ制御列を与えます．両ポートの期待出力は同じ列です．`make example-register-file`を実行します．別番号への2読み出し・x0・書き込み無効も独自に追加します．
+例題2（p.24）：RegisterFileを0で初期化し，`read1=read2=write1=1`で同じ制御列を与えます．両ポートで期待する出力はそれぞれ0，100，100，200です．`make example-register-file` を実行します．`step` と出力ポートの番号で行を特定してください．10進の100は16進表示の `00000064` です．公式テストの `R_SEQUENCE` と `RF_SEQUENCE` は前の検査の状態を引き継ぐため，0から始めたこの例と初回の値が異なります．別番号への2読み出し・x0・書き込み無効も独自に追加します．
 
-例題3（p.30，33）：InstMemoryの先頭から`0x007302b3`を読みます．DataMemoryの`base+4`へ100，`base+8`へ200を書き，逆順に200，100を読みます．書き込み時の出力は0です．`make example-memory`で記録します．この段落の値は仕様からの期待値です．自分の実行ログを実測として示してください．
+例題3（p.30，33）：InstMemoryの先頭から`0x007302b3`を読みます．DataMemoryの`base+4`へ100，`base+8`へ200を書き，逆順に200，100を読みます．書き込み時の出力は0です．`make example-memory`で記録します．この段落の値は仕様からの期待値です．読み出し値は `actual` を見ます．`before` と `after` に使う値の出所は[記入ガイドの表2](report/README.md#memory)を確認します．
 
 <a id="student"></a>
 ## 16．公式テストと学生独自テスト
 
-公式検査は各出力の全32ビットと状態を比較します．Registerの独立インスタンス，Decoder全32番号と再利用，MUX全32入力，RFの両ポート・同一番号の読書き・選択外の状態，メモリの先頭／末尾／単一bit／保持を含みます．IMは固定seed `0x20260601`，漸化式`x = x * 1664525 + 1013904223`（uint32_t）の1024語も確認します．OSのrand列に依存しません．
+公式検査は各出力の全32ビットと状態を比較します．Registerの独立インスタンス，Decoder全32番号と再利用，MUX全32入力，RFの両ポート・同じ番号への読み書き・選択外の状態，メモリの先頭／末尾／単一ビット／保持を含みます．IMは固定seed `0x20260601`，漸化式`x = x * 1664525 + 1013904223`（uint32_t）で1024語を生成した後，先頭3語を `007302b3`，`00000000`，`ffffffff`（16進）に置き換えて `IM_ALL` で確認します．OSのrand列に依存しません．
 
 異常系は別プロセスで終了値10／11と診断ID・component・アドレスを照合します．C17の`atexit`で終了時点の全メモリ不変も比較します．これは一時的な読み出しが一切なかったことの証明ではありません．検査前にメモリへ触れない構成はソースで確認します．
 
@@ -282,7 +295,7 @@ RegisterFileのx0は常に0を読み，x0への書き込みを無視します．
 <a id="errors"></a>
 ## 17．エラー分類とログ
 
-| 分類 | runner／生終了値 | 意味 |
+| 分類 | runner／子プログラムの終了値 | 意味 |
 |---|---:|---|
 | PASS | 0 | 最終RESULTまで確認 |
 | ENV | 2 | CC・SDK・C17・ホスト実行・設定の問題 |
@@ -291,14 +304,14 @@ RegisterFileのx0は常に0を読み，x0への書き込みを無視します．
 | FAIL | 5 | 出力・状態・期待例外が不一致 |
 | TIMEOUT | 6 | 実行時間上限 |
 | RUNTIME | 7 | 異常終了，出力超過，最終RESULT欠落，割込み等 |
-| SOURCE | 8 | 境界・署名・配布ファイル変更 |
+| SOURCE | 8 | 境界・関数宣言・配布ファイル変更 |
 | 集約不合格 | 9 | 課題ターゲットに失敗／依存省略あり |
 | ADDRESS | 生10 | ADDR_BELOW／ADDR_ALIGN／ADDR_ABOVE |
 | CONTROL | 生11 | CTRL_BOTH |
 
-期待した例外を公式の隔離ケースで確認できた場合，そのケースはPASSです．それ以外の生10／11は通常実行のRUNTIMEとして記録されます．終了値だけを0へ置換しません．
+期待した例外を公式の隔離ケースで確認できた場合，そのケースはPASSです．通常の検査中に予期せず出た終了値10／11は通常実行のRUNTIMEとして記録されます．終了値だけを0へ置換しません．
 
-各実行は新しい`build/run-*`を作り，`config.txt`，コンパイラ・target表示，SOURCE結果，各プロセスのstdout／stderr／metaを保存します．metaに実コマンド，PID（POSIXではPGID），時間上限，出力上限，生終了値，runner値，経過時間，wait完了を記録します．古いバイナリを再利用しません．
+各実行は新しい`build/run-*`を作り，`config.txt`，コンパイラ・target表示，SOURCE結果，各プロセスのstdout／stderr／metaを保存します．metaに実コマンド，PID（POSIXではPGID），時間上限，出力上限，子プログラムの終了値，runner値，経過時間，wait完了を記録します．古いバイナリを再利用しません．
 
 通常実行20秒，ビルド120秒，監視対象1プロセスのstdout＋stderrは1 MiBです．必要時は`EX06_RUN_TIMEOUT`，`EX06_BUILD_TIMEOUT`，`EX06_OUTPUT_LIMIT`を明示できます．timeoutや割込みでは自分が起動したプロセスグループ／Windows Jobを停止・回収します．無関係なプロセス名による一括killはしません．この監視は悪意あるCコードに対するセキュリティsandboxではありません．
 
@@ -318,24 +331,39 @@ RegisterFileのx0は常に0を読み，x0への書き込みを無視します．
 <a id="trouble"></a>
 ## 19．トラブルシューティング
 
-`make check`がENVなら，まずCCがホスト用か確認します．明示したCCが不正な場合，別コンパイラへ自動fallbackしません．`make help`／`make clean`はCC不要です．
+`make check`がENVなら，まずCCがホスト用か確認します．明示したCCが不正な場合，別コンパイラへ自動的に切り替えません．`make help`／`make clean`はCC不要です．
 
 BUILDは最初のコンパイル／リンク診断，SOURCEは変更されたファイル・境界名を読みます．自分のコードをバックアップしてTAへ相談し，公式テストや保護情報を変更して回避しません．UNFINISHEDは環境不良ではありません．
 
-FAILは最初の安定IDと入力・expected・actual・before・afterを確認します．RFがDEPENDENCYならRegister／Decoder／MUXから直します．BはAから独立です．無操作DataMemoryのADDRESSは仕様違反の兆候です．
+FAILは最初に失敗したケースのIDと入力・expected・actual・before・afterを確認します．RFがDEPENDENCYならRegister／Decoder／MUXから直します．`test-b` はAの機能を検査しません．配布部品が合格すれば，`test` と `test-student` ではAが機能不合格でもBへ進みます．共通のビルドで構文エラーがあれば，実行の前に直してください．無操作DataMemoryのADDRESSは仕様違反の兆候です．
 
 TIMEOUTや出力超過はループ条件・出力回数を確認します．最終RESULTがない終了0も成功扱いしません．`build`がsymlink／reparse pointなら処理を拒否します．教材本体を実ディレクトリへ取得して使います．`make clean`は学生ソースを消しません．
 
 <a id="submission"></a>
 ## 20．提出物と締切
 
-Science Tokyo LMSに`学籍番号_ex06_code.zip`と`学籍番号_ex06_report.pdf`を提出します．**第6回課題の締切：Science Tokyo LMSで通知**
+### LMSに提出する2ファイル
 
-ZIPには直下から`tasks/register_task.c`，`tasks/memory_task.c`，`tests/student_cases.c`の3件だけを格納します．親フォルダーを付けず，図1・図2と表1・表2は提出PDFに含めます．Word原稿は手元に保管します．作成・展開確認の手順は[レポート記入ガイド](report/README.md)を参照してください．
+| ファイル名 | 内容 |
+|---|---|
+| `学籍番号_ex06_code.zip` | ZIP直下の `tasks/` と `tests/` に，`tasks/register_task.c`，`tasks/memory_task.c`，`tests/student_cases.c` の最終版だけを入れます． |
+| `学籍番号_ex06_report.pdf` | A-1～A-3，B-1・B-2，C-1の図1・図2，表1・表2，独自ケースと説明をまとめます． |
+
+`学籍番号`を自分の番号に置き換え，Science Tokyo LMSへ**別々に**提出してください．第6回課題の締切はScience Tokyo LMSで通知します．締切後も提出を受け付けますが，減点対象です．重大な不備がある場合は，再提出を求めることがあります．
+
+各回の締切にかかわらず，全課題を2027年2月5日（金）までに提出してください．それ以降の提出は採点を保証しません．これはLMSで提出できなくなる日時の案内ではありません．
+
+### コードZIPの作成
+
+[作成・展開・照合の手順](report/README.md#zip)に従い，空のフォルダーに展開して3ファイルを確認します．教材フォルダーごと圧縮せず，PDF，Word原稿，図の元ファイル，公式テスト，ログ，実行ファイルは含めません．
+
+### レポートの作成
+
+[Word雛形](report/ex06-report-template.docx)を教材フォルダーの外へコピーし，作業用の名前を付けてから記入します．[記入ガイド](report/README.md)に沿って回答し，PDFの全ページを開いて確認してください．スクリーンショットは任意です．指定の図表や説明はPDFに含めます．
 
 <a id="sources"></a>
 ## 21．出典
 
 - 2026年度「計算機システム（演習）」第6回 `Compsys2026_ex06.pptx`，全38枚の本文・発表者ノート．今回のコードと検査はこの部品仕様に対応します．
 - [第5回の固定参照commit](https://github.com/compsys-titech/compsys-ex05/tree/0402dc01dca674682d64f18f0ddc06df2430c01a)：Signal／Word，ネイティブC17とrunner，固定WinLibs候補を継承．ALU課題や演算子制約は継承しません．
-- [RISC-V公式 RV32I](https://docs.riscv.org/reference/isa/v20260120/unpriv/rv32.html)：32本の整数レジスタ，32ビット幅，x0の仕様．本教材のタイミング・メモリ配置・制御表は演習モデルの契約です．
+- [RISC-V公式 RV32I](https://docs.riscv.org/reference/isa/v20260120/unpriv/rv32.html)：32本の整数レジスタ，32ビット幅，x0の仕様．本教材のタイミング・メモリ配置・制御表はこの教材での取り決めです．
